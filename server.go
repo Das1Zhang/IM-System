@@ -57,13 +57,8 @@ func (this *Server) Handler(conn net.Conn) {
 	// 用户上线，将用户加入 OnlineMap
 
 	// 有用户连接成功，创建新用户并加锁写入
-	user := NewUser(conn)
-	this.mapLock.Lock()
-	this.OnlineMap[user.Name] = user
-	this.mapLock.Unlock()
-
-	// 广播当前用户上线消息
-	this.BroadCast(user, "已上线")
+	user := NewUser(conn, this)
+	user.Online()
 
 	// 接收客户端发送的消息
 	go func() {
@@ -71,7 +66,7 @@ func (this *Server) Handler(conn net.Conn) {
 		for {
 			n, err := conn.Read(buf)
 			if n == 0 {
-				this.BroadCast(user, "下线")
+				user.Offline()
 				return
 			}
 			if err != nil && err != io.EOF {
@@ -82,8 +77,8 @@ func (this *Server) Handler(conn net.Conn) {
 			// 提取用户的消息(去除'\n')
 			msg := string(buf[:n-1])
 
-			// 将得到的消息进行广播
-			this.BroadCast(user, msg)
+			// 用户针对 msg 进行消息处理
+			user.DoMessage(msg)
 		}
 
 	}()
